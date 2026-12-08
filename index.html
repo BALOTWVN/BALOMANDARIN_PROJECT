@@ -63,6 +63,8 @@ body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:
 .navbtn .g{font-family:var(--han);font-size:26px;line-height:1;font-weight:700}
 .navbtn:hover{background:var(--paper)}
 .navbtn[aria-current="page"]{background:var(--acc);color:var(--sheet)}
+.sidetg{display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:2px}@media (max-width:520px){.navbtn.tg{min-height:44px;padding:4px 2px;font-size:9px;gap:1px}.navbtn.tg .g{font-size:19px}.sidetg{gap:4px;padding-bottom:6px;order:-1}}.sidetg[hidden]{display:none}
+.navbtn.tg{min-height:52px;position:relative}.navbtn.tg[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc)}.navbtn.tg[aria-pressed="false"]{opacity:.6}.navbtn.tg[aria-pressed="false"] .g{text-decoration:line-through;text-decoration-thickness:2px}
 .navbtn.gear{margin-top:6px;border-top:1px solid var(--line);border-radius:0 0 16px 16px;padding-top:12px}
 .navbtn.gear svg{width:24px;height:24px}
 .bookpick{display:flex;gap:4px;padding:2px 0 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -499,6 +501,7 @@ body.locked .sec,body.locked #pad,body.locked #padShow,body.locked #ttsNote{disp
   <div class="brand"><span class="stamp">當代<br>中文</span><span id="brandT">Tập 1</span></div>
   <button class="navbtn who" id="whoBtn" hidden><span class="g" id="whoIni">學</span><span id="whoName">Học sinh</span></button>
   <div class="bookpick"><select id="bookPick" class="booksel" aria-label="Chọn quyển"></select></div>
+  <div class="sidetg" id="sideTg" hidden><button class="navbtn tg" id="sPy" aria-pressed="true"><span class="g">拼</span>Pinyin</button><button class="navbtn tg" id="sVi" aria-pressed="true"><span class="g">義</span>Nghĩa Việt</button></div>
   <button class="navbtn" data-sec="vocab"><span class="g">詞</span>Thẻ từ vựng</button>
   <button class="navbtn" data-sec="read"><span class="g">讀</span>Bài đọc</button>
   <button class="navbtn" data-sec="gram"><span class="g">法</span>Ngữ pháp</button>
@@ -1305,6 +1308,8 @@ const ROMAN=["I","II","III","IV","V","VI","VII","VIII"];
 function lessonChips(id,cur){let h=`<div class="lessons" id="${id}">`;for(let i=1;i<=NL;i++)h+=`<button class="chip" data-l="${i}" aria-pressed="${cur===i}" title="LESSON ${i}">${i}</button>`;return h+"</div>"}
 function toggleRow(){return `<div class="toolrow"><button class="tbtn" id="tPy" aria-pressed="${S.showPy}">${I("tone")}Pinyin</button><button class="tbtn" id="tVi" aria-pressed="${S.showVi}">${I("lang")}Nghĩa Việt</button>
   <span class="meta">Tốc độ đọc</span>${segHTML("rateSeg",[["0.6","Chậm"],["0.8","Vừa"],["1","Thường"]],String(S.rate))}</div>`}
+function pvApply(){document.querySelectorAll(".pv").forEach(d=>{d.classList.toggle("hide-py",!S.showPy);d.classList.toggle("hide-vi",!S.showVi)});document.querySelectorAll("[id=tPy],#sPy").forEach(b=>b.setAttribute("aria-pressed",S.showPy));document.querySelectorAll("[id=tVi],#sVi").forEach(b=>b.setAttribute("aria-pressed",S.showVi))}
+function sideTgSync(){const t=document.getElementById("sideTg");if(t)t.hidden=!(S.sec==="read"||S.sec==="gram");pvApply()}
 function bindToggles(root,redraw){root.querySelector("#tPy").onclick=()=>{S.showPy=!S.showPy;store.set("showPy",S.showPy);redraw()};
   root.querySelector("#tVi").onclick=()=>{S.showVi=!S.showVi;store.set("showVi",S.showVi);redraw()};
   root.querySelector("#rateSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.rate=+b.dataset.v;store.set("rate",S.rate);redraw()};
@@ -1321,7 +1326,7 @@ function readDraw(){const L=CONTENT[S.rl-1],el=$("#sec-read");
    ${lessonChips("rChips",S.rl)}${toggleRow()}
    <div class="toolrow wbtr">${wbSlider(S.rdRate,"Tốc độ âm thanh gốc")}</div>
    <div class="copybar"><span>Luyện viết bài đọc:</span><button class="btn yes sm" data-wr="pick">${I("pencil")}Luyện viết · In / PDF</button></div>
-   <div class="${S.showPy?"":"hide-py"} ${S.showVi?"":"hide-vi"}" style="display:flex;flex-direction:column;gap:16px">
+   <div class="pv ${S.showPy?"":"hide-py"} ${S.showVi?"":"hide-vi"}" style="display:flex;flex-direction:column;gap:16px">
    ${L.d.map((d,di)=>`<article class="dlg"><div class="dlg-h"><div><h3>${esc(d.t)}</h3><p>${esc(d.v)}</p></div>
      <div class="dlg-btns"><button class="btn sm" data-wr="${di}">${I("pencil")}Chép bài này</button><button class="btn sm" data-play="${di}">${I("play")}Đọc từng câu</button></div></div>
      <div class="aud"><span class="label">Âm thanh gốc · ${String(S.rl).padStart(2,"0")}-${d.a||"0"+(di===0?1:3)}</span><audio controls preload="none" src="audio/${AP}${String(S.rl).padStart(2,"0")}-${d.a||"0"+(di===0?1:3)}.mp3"></audio></div>
@@ -1365,17 +1370,18 @@ function wbDraw(){const L=CONTENT[S.rl-1],el=$("#sec-wb"),has=(WBA[BOOK]||[]).le
 function gramDraw(){const L=CONTENT[S.rl-1],el=$("#sec-gram");
   el.innerHTML=`<div class="lhead"><div class="label">Ngữ pháp · 文法</div><h2>第${S.rl}課 ${esc(L.t)}</h2><p>LESSON ${S.rl} · ${L.g.length} điểm ngữ pháp</p></div>
    ${lessonChips("gChips",S.rl)}${toggleRow()}
-   <div class="${S.showPy?"":"hide-py"} ${S.showVi?"":"hide-vi"}" style="display:flex;flex-direction:column;gap:14px">
+   <div class="pv ${S.showPy?"":"hide-py"} ${S.showVi?"":"hide-vi"}" style="display:flex;flex-direction:column;gap:14px">
    ${L.g.map((g,gi)=>`<article class="gcard"><h3><span class="num">${ROMAN[gi]||gi+1}.</span><span class="gz">${esc(g.t)}</span><span class="gv">${esc(g.v)}</span></h3>
      <p class="gexp">${esc(g.e)}</p>${g.s?`<div class="gstruct">${esc(g.s)}</div>`:""}
      <div>${g.x.map(e=>`<div class="gex"><div class="zh">${esc(e[0])}</div><button class="say" data-say="${esc(e[0])}" aria-label="Nghe">${SPK}</button><div class="lpy">${PY(e[1])}</div><div class="lvi">${esc(e[2])}</div></div>`).join("")}</div>
    </article>`).join("")}</div>
    <p class="empty-note">Phần giải thích tiếng Việt được tóm tắt từ mục 文法 của sách; ví dụ lấy từ sách và bài khóa.</p>`;
   bindToggles(el,gramDraw);el.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>speakRate(b.dataset.say))}
-function showSec(sec){S.sec=sec;store.set("sec",sec);stopSpeech();ensureTTS();
+function showSec(sec){S.sec=sec;setTimeout(()=>{try{sideTgSync()}catch(e){}},0);store.set("sec",sec);stopSpeech();ensureTTS();
   document.querySelectorAll(".navbtn").forEach(b=>b.setAttribute("aria-current",b.dataset.sec===sec?"page":"false"));
   $("#sec-vocab").hidden=sec!=="vocab";$("#sec-read").hidden=sec!=="read";$("#sec-gram").hidden=sec!=="gram";$("#sec-wb").hidden=sec!=="wb";$("#sec-chat").hidden=sec!=="chat";document.body.classList.toggle("sec-chat",sec==="chat");
   if(sec==="read")readDraw();else if(sec==="gram")gramDraw();else if(sec==="wb")wbDraw();else if(sec==="chat")chatDraw();window.scrollTo({top:0})}
+$("#sPy").onclick=e=>{e.stopPropagation();S.showPy=!S.showPy;store.set("showPy",S.showPy);pvApply()};$("#sVi").onclick=e=>{e.stopPropagation();S.showVi=!S.showVi;store.set("showVi",S.showVi);pvApply()};
 $("#side").onclick=e=>{const b=e.target.closest(".navbtn");if(b&&b.dataset.sec)showSec(b.dataset.sec)};
 
 /* ---------- settings ---------- */
